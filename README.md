@@ -29,6 +29,9 @@ source-quality rules, renderer protocol, security model, reproducibility
 requirements, test strategy, and release gates are in
 [`docs/EXECUTION_PLAN.md`](docs/EXECUTION_PLAN.md).
 
+The implementation-readiness cross-check and prioritized production gaps are in
+[`docs/IMPLEMENTATION_GAP_ANALYSIS.md`](docs/IMPLEMENTATION_GAP_ANALYSIS.md).
+
 ## Constraints and resolved decisions
 
 | Requirement | Decision |

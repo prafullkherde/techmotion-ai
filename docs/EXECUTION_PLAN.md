@@ -613,7 +613,15 @@ A release or reference video is accepted only when:
 7. **Blender or hosted execution:** deferred until a concrete requirement and
    security/reproducibility plan justify them.
 
-## 13. Current gaps and verified status
+## 13. Implementation-readiness cross-check
+
+The prioritized cross-check against public renderer and explainer-project
+patterns is maintained in
+[`IMPLEMENTATION_GAP_ANALYSIS.md`](IMPLEMENTATION_GAP_ANALYSIS.md). The P0
+items there are part of the MVP implementation gate, not optional future
+hardening.
+
+## 14. Current gaps and verified status
 
 This document defines proposed requirements; it does not claim that they are
 implemented. The repository currently needs the implementation, schemas,
