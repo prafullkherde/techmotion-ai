@@ -1,120 +1,65 @@
 # TechMotion AI
 
-**Agent-orchestrated, code-rendered technical explainer videos.** Turn a topic into a fact-checked 60–90 second, mobile-first video using deterministic animation engines — no AI video-generation models required.
+TechMotion AI is a Python-first, agent-assisted pipeline for producing
+fact-checked, code-rendered technical explainer videos. The MVP turns a topic
+into a reviewable 60–90 second, 1080×1920 (9:16), 30 fps video without using
+AI video-generation models.
 
-## Product goal
+## What the MVP does
 
-Given a topic such as *“How an API request travels through microservices”*, the system should research it, build a teaching narrative, plan scenes, generate validated scene specifications, render code-driven visuals, synthesize narration, assemble a vertical MP4, and run quality checks.
+The pipeline researches a topic, builds a teaching script, plans validated
+scenes, renders deterministic visuals, creates narration and captions, assembles
+an MP4, and produces an evidence and QA report. A human must approve the
+result before publication.
 
-- Output: 1080×1920 (9:16), 30 fps, 60–90 seconds.
-- Initial subject: software engineering, cloud, AI, APIs, distributed systems and architecture.
-- Visuals: code-generated diagrams, motion graphics and 3D; no text-to-video/image-to-video generation.
-- Human approval: required before final export/publishing in the MVP.
-- Target runtime: local development first; optional hosted rendering later.
+The implementation remains deliberately small:
 
-## Architecture at a glance
+- one local Python workflow runner;
+- logical agent roles, not a distributed multi-agent deployment;
+- Three.js as the default renderer, with Manim for selected precise scenes;
+- Blender deferred until a real use case requires it;
+- declarative scene specifications instead of arbitrary generated commands;
+- provider-neutral LLM inference, with paid or proprietary inference as the
+  only intentional exception to the free/open-source tooling constraint.
 
-```text
-Topic + audience + duration
-          |
-          v
-  Python workflow runner
-          |
-          +--> Research & source ledger (LLM + web/docs)
-          |
-          +--> Teaching script / beat sheet
-          |
-          +--> Storyboard (validated JSON)
-          |
-          +--> Scene compiler / renderer registry
-          |       +--> Three.js (default: software architecture & 3D diagrams)
-          |       +--> Manim (algorithms, math, precise transformations)
-          |       +--> Blender (later: detailed assets / cinematic 3D)
-          |
-          +--> TTS adapter (provider interface; local/free option first)
-          |
-          +--> FFmpeg assembly (voice, captions, sound bed, encode)
-          |
-          +--> QA: duration, dimensions, audio, safe areas, frame review
-          |
-          v
-      reviewable MP4 + project artifacts
-```
+## Source of truth
 
-## Key architectural decisions
+The detailed requirements, stage acceptance criteria, artifact contracts,
+source-quality rules, renderer protocol, security model, reproducibility
+requirements, test strategy, and release gates are in
+[`docs/EXECUTION_PLAN.md`](docs/EXECUTION_PLAN.md).
 
-1. **One workflow, specialised stages.** Start with a single Python orchestrator and explicit stage interfaces. Do not deploy a distributed multi-agent system for the MVP.
-2. **Provider-neutral LLM adapter.** Use an OpenAI-compatible chat interface where possible. Groq is a provider option, not an architectural dependency. Model names and capabilities belong in configuration.
-3. **Structured artifacts between stages.** Research notes, script, storyboard, render manifest and QA report are persisted as Markdown/JSON. Validate schemas before any render.
-4. **Deterministic renderers.** LLMs plan and write constrained scene specifications; trusted templates/components do the actual drawing and animation. Avoid arbitrary generated shell commands.
-5. **Scene-level isolation.** Each scene renders independently to a known output path. Retry or replace one failed scene without rebuilding the whole video.
-6. **Renderer registry.** Route scene types to Three.js, Manim or (later) Blender through a common `render(scene_spec) -> artifact` contract. Keep renderer-specific code behind adapters.
-7. **Human-in-the-loop quality.** Automatically check technical claims and media properties; require human review of factual sources and visual readability before publishing.
-8. **Local-first and free-first.** Python, Node.js, Three.js, Manim, Blender and FFmpeg are free/open-source. LLM inference and TTS may incur API costs; the pipeline must expose usage/cost metadata and support local or alternative providers.
-9. **Mobile is a composition constraint.** Design for 9:16 from the storyboard onward. Use large type, strong contrast, one main idea per scene and platform-safe margins.
-10. **Security.** Treat generated code and prompts as untrusted. Prefer declarative scene specs and a fixed renderer component library. If generated code must execute, isolate it in a disposable container with no secrets and restricted filesystem/network access.
+## Constraints and resolved decisions
 
-## Why these engines
+| Requirement | Decision |
+|---|---|
+| Orchestration | Python, single process for the MVP |
+| Agent model | Sequential logical roles with typed artifacts; no required agent framework |
+| Visuals | Code-generated or explicitly allowed static assets; no AI video-generation models |
+| Tools | Free/open-source/local by default; LLM inference may be hosted or paid |
+| TTS | Local/free implementation is the baseline; hosted non-LLM TTS is not an MVP dependency |
+| LLM | Provider-neutral adapter; provider and model are job metadata, not architecture |
+| Approval | Human review is required before final export is accepted for publishing |
+| Execution | Local-first; hosted rendering is a later deployment option |
+| Generated code | Declarative scene specs and fixed renderer components; no unrestricted shell execution |
 
-| Engine | Use in this project | MVP status |
-|---|---|---|
-| Three.js | Animated architecture maps, nodes, services, data packets, camera moves | Primary |
-| Manim Community | Precise algorithm, math, sequence and conceptual animations | Secondary / selected scenes |
-| Blender | Detailed 3D assets, materials, lighting and rendering | Later |
-| FFmpeg | Audio/video assembly, subtitles, encoding and media inspection | Required |
+These decisions resolve the main conflicts between speed, agent flexibility,
+determinism, security, and the free/open-source constraint. Any deliberate
+exception must be recorded in the job manifest and approved during review.
 
-Do not force every scene through every engine. Choose the smallest engine that makes the concept clear.
+## Status
 
-## Repository map
+This repository is in the specification and planning phase. The execution plan
+defines measurable gates, but the implementation, dependency locks, schemas,
+renderers, fixtures, and automated tests still need to be built. Requirements
+marked **MVP** are required before the first reference video is accepted;
+later renderer and hosting work is explicitly deferred.
 
-```text
-.
-├── README.md
-├── docs/
-│   └── EXECUTION_PLAN.md
-├── contracts/                 # JSON schemas for all stage artifacts
-├── prompts/                   # versioned prompt templates
-├── src/
-│   ├── workflow/               # orchestration and job state
-│   ├── agents/                 # research, teaching, storyboard, review
-│   ├── llm/                    # provider adapters
-│   ├── renderers/
-│   │   ├── base.py
-│   │   ├── threejs/
-│   │   ├── manim/
-│   │   └── blender/            # added when needed
-│   ├── media/                  # TTS, captions, FFmpeg assembly
-│   └── qa/                     # validators and media checks
-├── templates/                  # reusable visual primitives
-├── examples/
-│   └── api-request-microservices/
-├── tests/
-└── output/                     # generated artifacts; do not commit large media
-```
+## Reference topic
 
-## MVP definition of done
+The first end-to-end demonstration is:
 
-For the reference topic *“How an API request travels through a microservices architecture”*:
+> How an API request travels through a microservices architecture
 
-- [ ] Topic produces a sourced research brief and a 100–160 word narration script.
-- [ ] Script becomes a 6–9 scene storyboard validated against a JSON Schema.
-- [ ] Three.js renders client, gateway, auth, service, cache and database components with animated request/response paths.
-- [ ] At least one scene can be produced with Manim to prove renderer routing.
-- [ ] TTS narration and timed captions are assembled with FFmpeg.
-- [ ] Final video is 1080×1920, 30 fps, 60–90 seconds, with readable safe margins.
-- [ ] QA report includes duration, resolution, frame rate, audio presence, missing assets and source links.
-- [ ] All intermediates are retained so a scene can be revised without regenerating the whole job.
-- [ ] Human can approve/reject the MP4; no automatic publishing in the first MVP.
-
-## Non-goals for the first MVP
-
-- AI video-generation models (Veo, Kling, Runway, etc.).
-- Fully autonomous publication or channel management.
-- Multiple channels/languages in one run.
-- A general-purpose 3D modelling agent.
-- Kubernetes, microservices deployment, queues or distributed workers.
-- Complex web UI; a CLI and inspectable job folder are sufficient.
-
-## Development philosophy
-
-Build the vertical slice end-to-end before making the system generic. Start with a working Three.js scene, then add the agent planning stages around the real renderer. Add Manim routing after the first export is stable. Add Blender only when a real topic needs its capabilities.
+The example is illustrative rather than universal. Scripts must preserve
+uncertainty and caveats where architectures differ.
