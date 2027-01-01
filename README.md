@@ -47,6 +47,12 @@ These decisions resolve the main conflicts between speed, agent flexibility,
 determinism, security, and the free/open-source constraint. Any deliberate
 exception must be recorded in the job manifest and approved during review.
 
+Narration timing is governed by measured TTS duration rather than a rigid word
+count. Byte-identical rendering is required only when repeating a job on the
+same pinned machine and runtime; different environments must meet the plan's
+technical equivalence checks. Performance claims use the documented baseline
+machine and benchmark protocol.
+
 ## Status
 
 This repository is in the specification and planning phase. The execution plan
