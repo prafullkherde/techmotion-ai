@@ -47,7 +47,7 @@ The following decisions resolve conflicting requirements:
 |---|---|---|
 | FR-01 | Accept a topic, audience, duration, locale, and constraints | Invalid or incomplete input fails before network or rendering |
 | FR-02 | Produce a source ledger and research bundle | Every factual claim has a stable claim ID and source IDs |
-| FR-03 | Produce a teaching script | Script is 100–230 words for 60–90 seconds and every factual beat maps to claim IDs |
+| FR-03 | Produce a teaching script | Script has a natural delivery and every factual beat maps to claim IDs; measured TTS duration, not word count, controls timing |
 | FR-04 | Produce a storyboard | Six to nine scenes, schema-valid, with renderer/template/props and timings |
 | FR-05 | Render scenes independently | A failed scene can be retried without rebuilding successful scenes |
 | FR-06 | Assemble media | Final MP4 contains video, narration, captions, and a machine-readable manifest |
@@ -58,9 +58,12 @@ The following decisions resolve conflicting requirements:
 
 ## 3. Non-functional requirements
 
-- **NFR-01 Determinism:** Same pinned inputs, versions, seed, fonts, and renderer
-  settings MUST produce byte-identical frame sequences, or the manifest MUST
-  explain an approved nondeterministic component.
+- **NFR-01 Determinism:** Same pinned inputs, versions, seed, fonts, renderer
+  settings, and **pinned machine/runtime** MUST produce byte-identical frame
+  sequences. Byte identity is not required across different GPU, driver, OS, or
+  browser environments; cross-machine checks use the technical equivalence rules
+  in Section 10. The manifest MUST explain any approved nondeterministic
+  component.
 - **NFR-02 Inspectability:** Every stage output is human-readable JSON, Markdown,
   media metadata, or a referenced binary with a SHA-256 hash.
 - **NFR-03 Safety:** Renderer execution has no ambient secrets, no network by
@@ -68,8 +71,8 @@ The following decisions resolve conflicting requirements:
 - **NFR-04 Portability:** MVP support is Ubuntu 24.04 LTS, macOS 14+, and
   Windows 11 through WSL2, using Python 3.12 and Node.js 22 LTS.
 - **NFR-05 Performance:** A five-second reference scene MUST render within
-  120 seconds on the supported developer machine profile or be marked
-  `performance_blocked`; no silent timeout is allowed.
+  120 seconds on the baseline developer machine and benchmark protocol in
+  Section 10 or be marked `performance_blocked`; no silent timeout is allowed.
 - **NFR-06 Recoverability:** Stage failures return structured errors and leave
   prior artifacts untouched.
 - **NFR-07 Privacy:** Secrets, raw provider credentials, and private source
@@ -117,7 +120,12 @@ Acceptance:
 
 Acceptance:
 
-- 100–230 spoken words, with the target word count recorded;
+- the narration is natural for the intended audience, with word count recorded
+  as informational metadata rather than a hard gate;
+- measured TTS duration is the final authority for timing. The stage MUST
+  revise beat timings or script wording when the measured duration falls
+  outside the 60–90 second target; it MUST NOT pad or compress narration solely
+  to satisfy a word-count range;
 - one learning objective and one primary narrative thread;
 - every factual sentence or beat has claim IDs;
 - caveats from the source ledger appear in the script where generalization would
@@ -154,8 +162,10 @@ deterministic capture, output hashes, and structured errors.
 
 Acceptance:
 
-- measured audio duration is within 250 ms of the scene timeline after timing
-  fit, or the stage fails and requests a timing revision;
+- measured audio duration is the final timeline authority. Scene timing is
+  fitted to the measured narration and MUST remain within 250 ms of it after
+  the fit; the stage fails and requests a timing revision when the result is
+  outside the 60–90 second target;
 - final video is exactly 1080×1920, 30 fps, and 60–90 seconds;
 - audio and captions are present and have no orphaned beats;
 - output is encoded using the pinned FFmpeg version and hashed.
@@ -365,8 +375,12 @@ The capture runner MUST:
 - fail on missing assets, blank frames, console errors marked fatal, or
   unexpected viewport changes.
 
-Two captures of the same request on the same supported runtime MUST produce the
-same frame hashes. If a browser or GPU path makes this impossible, the job is
+Two captures of the same request on the same pinned machine and runtime MUST
+produce the same frame hashes. The manifest records the machine fingerprint,
+browser revision, renderer mode, and dependency-lock hashes that define this
+scope. A different machine, GPU, driver, or OS is not expected to produce byte
+identical frames; it MUST instead satisfy the cross-machine equivalence checks
+in Section 10. If repeatability fails within the pinned scope, the job is
 `non-reproducible` and cannot pass the MVP release gate.
 
 ## 7. Artifact schemas and versioning
@@ -481,11 +495,11 @@ non-factual presentation warning, with rationale and reviewer identity.
 
 ## 10. Reproducibility and environment
 
-The supported matrix is:
+The supported matrix and reproducibility scope are:
 
 | Component | MVP pin |
 |---|---|
-| OS | Ubuntu 24.04 LTS; macOS 14+; Windows 11 via WSL2 |
+| OS | Ubuntu 24.04 LTS x86_64 is the MVP reference; macOS 14+ and Windows 11 via WSL2 are supported development environments |
 | Python | 3.12.x, locked with `uv.lock` |
 | Node.js | 22 LTS, locked with `package-lock.json` |
 | Browser | Playwright-managed Chromium, exact revision pinned |
@@ -493,6 +507,37 @@ The supported matrix is:
 | Three.js | exact npm version in lockfile |
 | Manim | exact Python package version when used |
 | Fonts/assets | checked-in or content-addressed with SHA-256 |
+
+### 10.1 Baseline developer machine and benchmark protocol
+
+The objective performance baseline is an x86_64 machine with Ubuntu 24.04 LTS,
+8 physical CPU cores, 32 GB RAM, NVMe storage, and no concurrent render jobs.
+The benchmark uses the pinned Chromium revision in headless mode with the
+project's declared renderer mode and does not rely on an unrecorded GPU. If a
+GPU is required by a future renderer, its model, driver, and mode become part
+of the pinned machine fingerprint.
+
+The benchmark command MUST:
+
+1. start from a clean job directory with dependencies already installed;
+2. render the five-second reference scene three times sequentially;
+3. exclude dependency installation and source download time;
+4. record wall-clock duration, CPU/RAM peak, renderer mode, and machine
+   fingerprint for each run;
+5. pass when the slowest run is at most 120 seconds; otherwise mark
+   `performance_blocked`.
+
+The first benchmark establishes the recorded baseline rather than claiming
+that every developer machine has identical performance.
+
+### 10.2 Cross-machine equivalence
+
+Cross-machine reproducibility is evaluated by checking exact output dimensions,
+frame count, frame rate, scene markers, asset IDs, caption placement bounds,
+audio/video metadata, and QA thresholds. A perceptual frame comparison MAY be
+reported as diagnostic evidence but does not replace the exact technical
+checks. Byte-identical frame hashes remain required only for repeated captures
+within the same pinned machine/runtime scope.
 
 The project MUST provide a machine-readable environment report containing OS,
 kernel, Python, Node, browser, FFmpeg, renderer, font, dependency-lock, and
